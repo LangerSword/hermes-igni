@@ -166,7 +166,7 @@ Four invariants carry the plugin:
 ## Verify
 
 ```bash
-python3 -m unittest discover -s tests -v   # 29 tests
+python3 -m unittest discover -s tests -v   # 31 tests
 python3 smoke_test.py                      # 40 self-played matches
 python3 smoke_load.py                      # real register() + tool dispatch
 hermes plugins validate .                  # manifest and capability probe
@@ -196,6 +196,17 @@ The TUI scoreboard and desktop page are local surfaces.
 hand-free scoreboard snapshot at `$HERMES_HOME/igni/board.json`.
 
 ## Credits
+
+Credits roll at the end of every decided game on the desktop page; a finished
+board in chat closes with a single credit line.
+
+- Producer, Art Director, Technical Director — Lakshaya Sharma
+- Assistant Producer, Beta Testers — Lakshaya, with Mikey
+- Concept Art — Lakshaya Sharma · Krea 3
+- Graphic Programming — Lakshaya Sharma + Hermes Agent
+- Game Programming, Chief Software Engineer, System Programming — Lakshaya Sharma
+- Logic & Integration — DeepSeek V4.1 Flash
+- Special thanks to the Nous Research crew and the Hermes agent team
 
 Built for Hermes Agent. Fonts are under the SIL Open Font License; see
 `assets/fonts/README.md` and the `OFL-*.txt` files. Pixel art was generated for

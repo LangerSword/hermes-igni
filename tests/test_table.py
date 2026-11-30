@@ -365,5 +365,33 @@ class SelfPlayTests(unittest.TestCase):
             self._play("arena", seed)
 
 
+class CreditTests(unittest.TestCase):
+    """The credit line rides on a decided board and nowhere else."""
+
+    def _finish(self, mode: str, seed: int) -> dict:
+        state = table_engine.new_game(mode, seed)
+        steps = 0
+        while not state.get("winner") and steps < 400:
+            if mode == "gwent":
+                state, _ = table_gwent.apply(state, table_gwent.ai_action(state, state["turn"]))
+            else:
+                table_arena.ai_take_turn(state, state["turn"])
+            steps += 1
+        self.assertIsNotNone(state.get("winner"), f"{mode} {seed} stalled")
+        return state
+
+    def test_finished_board_carries_credits(self):
+        for mode in ("gwent", "arena"):
+            board = table_render.render(self._finish(mode, 6))
+            self.assertIn(table_render.CREDITS, board)
+            self.assertIn("Lakshaya Sharma", board)
+            self.assertIn("DeepSeek V4.1 Flash", board)
+
+    def test_live_board_has_no_credits(self):
+        for mode in ("gwent", "arena"):
+            board = table_render.render(table_engine.new_game(mode, 6))
+            self.assertNotIn(table_render.CREDITS, board)
+
+
 if __name__ == "__main__":
     unittest.main()

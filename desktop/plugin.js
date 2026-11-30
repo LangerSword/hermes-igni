@@ -41,6 +41,41 @@ const C = {
   accent: 'var(--ui-accent)'
 }
 
+// Credits roll once per browser after a decided game; the winner strip keeps a
+// Credits button so it can be replayed without clearing storage.
+const CREDITS_SEEN_KEY = 'igni.credits.seen'
+const CREDITS_SECONDS = 26
+const CREDITS = [
+  ['Producer', 'Lakshaya Sharma'],
+  ['Art Director', 'Lakshaya Sharma'],
+  ['Technical Director', 'Lakshaya Sharma'],
+  ['Assistant Producer', 'Lakshaya'],
+  ['Concept Art', 'Lakshaya Sharma · Krea 3'],
+  ['Graphic Programming', 'Lakshaya Sharma + Hermes Agent'],
+  ['Game Programming', 'Lakshaya Sharma'],
+  ['Chief Software Engineer', 'Lakshaya Sharma'],
+  ['System Programming', 'Lakshaya Sharma'],
+  ['Logic & Integration', 'DeepSeek V4.1 Flash'],
+  ['Beta Testers', 'Lakshaya · Mikey']
+]
+const CREDIT_THANKS =
+  'Special thanks to the Nous Research crew and the Hermes agent team. <3'
+
+let creditsStylesInjected = false
+
+function ensureCreditsStyles() {
+  if (creditsStylesInjected || typeof document === 'undefined') return
+  creditsStylesInjected = true
+  const tag = document.createElement('style')
+  tag.setAttribute('data-igni', 'credits')
+  tag.textContent = `
+@keyframes igni-credits-roll {
+  from { transform: translateY(100%); }
+  to { transform: translateY(-100%); }
+}`
+  document.head.appendChild(tag)
+}
+
 const S = {
   page: {
     display: 'flex',
@@ -173,7 +208,72 @@ const S = {
     color: C.text
   },
   log: { display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '2px' },
-  logLine: { fontSize: '11px', lineHeight: '15px', color: C.text4 }
+  logLine: { fontSize: '11px', lineHeight: '15px', color: C.text4 },
+  creditsStage: {
+    position: 'fixed',
+    inset: 0,
+    zIndex: 90,
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    overflow: 'hidden',
+    background: 'rgba(6,6,7,0.94)',
+    cursor: 'pointer'
+  },
+  creditsKicker: {
+    fontFamily: 'var(--font-mono, monospace)',
+    fontSize: '12px',
+    letterSpacing: '0.5em',
+    textTransform: 'uppercase',
+    color: C.text4,
+    marginBottom: '8px'
+  },
+  creditsColumn: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '18px',
+    alignItems: 'center',
+    width: 'min(560px, 88vw)',
+    paddingTop: '22vh'
+  },
+  creditsStillColumn: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '16px',
+    alignItems: 'center',
+    width: 'min(560px, 88vw)',
+    padding: '12vh 0 10vh',
+    maxHeight: '100vh',
+    overflowY: 'auto'
+  },
+  creditRow: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' },
+  creditRole: {
+    fontSize: '10.5px',
+    letterSpacing: '0.18em',
+    textTransform: 'uppercase',
+    color: C.text4
+  },
+  creditName: {
+    fontFamily: 'var(--font-mono, monospace)',
+    fontSize: '16px',
+    fontWeight: 600,
+    color: C.text
+  },
+  creditThanks: {
+    marginTop: '26px',
+    maxWidth: '420px',
+    textAlign: 'center',
+    fontSize: '12.5px',
+    lineHeight: '19px',
+    color: C.text2
+  },
+  creditFoot: {
+    marginTop: '16px',
+    fontSize: '10px',
+    letterSpacing: '0.14em',
+    textTransform: 'uppercase',
+    color: C.text4
+  }
 }
 
 function Tile({ title, meta, note, selected, onClick, dim, accent, art, artHeight = 54, wrapName = false }) {
@@ -418,6 +518,59 @@ function handNote(card, mode) {
   return flags.join(' · ')
 }
 
+function CreditsOverlay({ onClose }) {
+  const reducedMotion = useMemo(() => {
+    try {
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    } catch {
+      return false
+    }
+  }, [])
+
+  useEffect(() => {
+    ensureCreditsStyles()
+    const onKey = event => {
+      if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const columnStyle = reducedMotion
+    ? S.creditsStillColumn
+    : { ...S.creditsColumn, animation: `igni-credits-roll ${CREDITS_SECONDS}s linear forwards` }
+
+  return jsx('div', {
+    style: S.creditsStage,
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-label': 'Igni credits',
+    onClick: onClose,
+    children: jsxs('div', {
+      style: columnStyle,
+      onAnimationEnd: reducedMotion ? undefined : onClose,
+      children: [
+        jsx('div', { style: S.creditsKicker, children: 'igni' }),
+        ...CREDITS.map(([role, name]) =>
+          jsxs(
+            'div',
+            {
+              style: S.creditRow,
+              children: [
+                jsx('span', { style: S.creditRole, children: role }),
+                jsx('span', { style: S.creditName, children: name })
+              ]
+            },
+            `credit-${role}`
+          )
+        ),
+        jsx('div', { style: S.creditThanks, children: CREDIT_THANKS }),
+        jsx('div', { style: S.creditFoot, children: 'click or press esc to close' })
+      ]
+    })
+  })
+}
+
 function TablePage({ ctx }) {
   const q = useQuery({
     queryKey: ['table', 'state'],
@@ -432,6 +585,7 @@ function TablePage({ ctx }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [, setArtVersion] = useState(0)
+  const [credits, setCredits] = useState(false)
 
   const data = q.data
   const view = data && data.active ? data.view : null
@@ -493,6 +647,22 @@ function TablePage({ ctx }) {
   }, [artSignature])
 
   const artFor = key => (key ? artCache.get(key) : undefined)
+
+  // Roll once per browser the first time a game reaches a result. The winner
+  // strip's Credits button replays it without touching storage.
+  const winner = view ? view.winner : null
+  useEffect(() => {
+    if (!winner) return undefined
+    let seen = false
+    try {
+      seen = window.localStorage.getItem(CREDITS_SEEN_KEY) === '1'
+      if (!seen) window.localStorage.setItem(CREDITS_SEEN_KEY, '1')
+    } catch {
+      // storage may be unavailable (private mode); the roll still plays
+    }
+    if (!seen) setCredits(true)
+    return undefined
+  }, [winner])
 
   const clearSelection = () => {
     setHandSel(null)
@@ -735,7 +905,8 @@ function TablePage({ ctx }) {
             children: [
               jsx('span', { style: { fontSize: '14px', fontWeight: 600 }, children: winnerText }),
               jsx(Button, { size: 'xs', variant: 'secondary', onClick: () => newGame(mode), children: 'Rematch' }),
-              jsx(Button, { size: 'xs', variant: 'outline', onClick: () => newGame(mode === 'gwent' ? 'arena' : 'gwent'), children: 'Other game' })
+              jsx(Button, { size: 'xs', variant: 'outline', onClick: () => newGame(mode === 'gwent' ? 'arena' : 'gwent'), children: 'Other game' }),
+              jsx(Button, { size: 'xs', variant: 'ghost', onClick: () => setCredits(true), children: 'Credits' })
             ]
           })
         : null,
@@ -893,7 +1064,8 @@ function TablePage({ ctx }) {
             )
           })
         ]
-      })
+      }),
+      credits ? jsx(CreditsOverlay, { onClose: () => setCredits(false) }) : null
     ]
   })
 }

@@ -12,6 +12,13 @@ except ImportError:  # standalone
 
 WINNER_LABEL = {"player": "You win", "opponent": "Opponent wins", "draw": "Draw"}
 
+# One quiet credit line after a decided game. The rolling version lives in the
+# desktop page; a fenced board cannot scroll, so chat gets the flat line.
+CREDITS = (
+    "igni — built by Lakshaya Sharma with Hermes Agent (DeepSeek V4.1 Flash). "
+    "Special thanks to the Nous Research crew."
+)
+
 
 def _winner(state: dict) -> str:
     return WINNER_LABEL.get(state.get("winner") or "", "")
@@ -174,8 +181,12 @@ def render_arena(state: dict, reveal: bool = False) -> str:
 
 def render(state: dict, reveal: bool = False) -> str:
     if state["mode"] == "gwent":
-        return render_gwent(state, reveal=reveal)
-    return render_arena(state, reveal=reveal)
+        board = render_gwent(state, reveal=reveal)
+    else:
+        board = render_arena(state, reveal=reveal)
+    if state.get("winner"):
+        board = f"{board}\n\n{CREDITS}"
+    return board
 
 
 def public_view(state: dict) -> dict:
